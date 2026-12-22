@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Keepsake Studio — Interactive Gift Builder</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg:#fdf2f6; --paper:rgba(255,255,255,0.96); --ink:#2b1d23; --muted:#7c6871; --accent:#e85d88; --accent-dark:#d14370; --soft:#fdeaf0; --border:#f3dce4; }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; padding-bottom:4rem; color:var(--ink); font-family:'Plus Jakarta Sans',sans-serif;
+      background-color:var(--bg);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(255,182,206,0.45) 0%, transparent 28%),
+        radial-gradient(circle at 85% 20%, rgba(255,209,224,0.5) 0%, transparent 26%),
+        url("data:image/svg+xml,%3Csvg width='120' height='120' viewBox='0 0 120 120' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 42c-6-6-16-6-20 2s0 16 20 28c20-12 24-20 20-28s-14-8-20-2z' fill='%23f7b2c9' fill-opacity='0.26'/%3E%3Cpath d='M92 82c-4-4-11-4-14 1s0 11 14 19c14-8 17-14 14-19s-10-5-14-1z' fill='%23f497b6' fill-opacity='0.2'/%3E%3C/svg%3E");
+      background-size:auto, auto, 140px 140px;
+    }
+    .navbar {
+      position:sticky; top:0; z-index:45; background:rgba(255,255,255,0.88);
+      backdrop-filter:blur(12px); border-bottom:1px solid var(--border);
+      padding:0.75rem 1.5rem; display:flex; justify-content:space-between; align-items:center;
+    }
+    .brand { font-family:'Instrument Serif',serif; font-size:1.6rem; color:var(--ink); text-decoration:none; }
+    .badge { background:var(--soft); color:var(--accent-dark); font-weight:800; font-size:0.74rem; padding:0.32rem 0.8rem; border-radius:999px; border:1px solid var(--border); }
+    .wrap { max-width:940px; margin:1.75rem auto 0; padding:0 1rem; }
+    .card {
+      background:var(--paper); border:1.5px solid var(--border); border-radius:24px;
+      padding:1.6rem; margin-bottom:1.4rem;
+      box-shadow:0 10px 32px rgba(232,93,136,0.08);
+    }
+    h2 { margin:0 0 1rem; font-family:'Instrument Serif',serif; font-size:1.75rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:0.9rem; margin-bottom:0.9rem; }
+    .grid3 { display:grid; grid-template-columns:140px 1fr 1.4fr; gap:0.65rem; }
+    @media(max-width:680px){ .grid, .grid3{ grid-template-columns:1fr; } }
+    label { display:block; font-size:0.71rem; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; color:var(--muted); margin-bottom:0.3rem; }
+    input, textarea, select { width:100%; padding:0.7rem 0.9rem; border:1.5px solid var(--border); border-radius:13px; font-family:inherit; font-size:0.9rem; background:#fff; }
+    textarea { min-height:76px; resize:vertical; }
+    .btn {
+      background:linear-gradient(135deg,var(--accent),var(--accent-dark)); color:#fff; border:none;
+      border-radius:999px; padding:0.75rem 1.4rem; font-weight:800; font-size:0.9rem;
+      cursor:pointer; text-decoration:none; display:inline-block;
+      box-shadow:0 6px 16px rgba(232,93,136,0.22);
+    }
+    .btn.sec { background:var(--soft); color:var(--accent-dark); box-shadow:none; border:1px solid var(--border); }
+    .btn.sm { padding:0.42rem 0.85rem; font-size:0.78rem; }
+    .row-item { background:#fff9fb; border:1.5px dashed #f0c2d2; border-radius:14px; padding:0.85rem; margin-bottom:0.65rem; }
+    .dash-card {
+      display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap;
+      background:#fff9fb; border:1px solid var(--border); border-radius:18px;
+      padding:1.1rem 1.25rem; margin-bottom:0.8rem;
+    }
+    .swatches { display:flex; gap:0.4rem; margin-top:0.4rem; align-items:center; font-size:0.72rem; color:var(--muted); }
+    .swatch { width:16px; height:16px; border-radius:50%; border:1.5px solid rgba(0,0,0,0.12); display:inline-block; }
+    .thumb-preview { width:56px; height:56px; object-fit:cover; border-radius:8px; margin-top:0.4rem; border:1px solid var(--border); display:none; }
+    .rec-status { font-size:0.8rem; font-weight:700; color:var(--accent); margin-left:0.5rem; }
+    .qr-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); place-items:center; z-index:99; }
+    .qr-modal.show { display:grid; }
+    .qr-box { background:#fff; padding:1.75rem; border-radius:22px; text-align:center; border:1.5px solid var(--border); }
+  </style>
+</head>
+<body>
+<nav class="navbar">
+  <a class="brand" href="/">Keepsake Studio 💌</a>
+  <span class="badge">Flask + SQLite</span>
+</nav>
+
+<div class="wrap">
+  {% if request.args.get('created') %}
+  <div class="card" style="background:#ecfdf5;border-color:#a7f3d0;">
+    <strong>🎉 Gift created!</strong> Share this link:
+    <a href="/card/{{ request.args.get('created') }}" target="_blank" style="font-weight:800;color:#059669;">/card/{{ request.args.get('created') }}</a>
+  </div>
+  {% elif request.args.get('updated') %}
+  <div class="card" style="background:#eff6ff;border-color:#bfdbfe;">
+    <strong>✅ Gift updated!</strong> View live:
+    <a href="/card/{{ request.args.get('updated') }}" target="_blank" style="font-weight:800;color:#2563eb;">/card/{{ request.args.get('updated') }}</a>
+  </div>
+  {% endif %}
+
+  <!-- DASHBOARD -->
+  <div class="card">
+    <h2>Your Created Keepsakes ({{ cards|length }})</h2>
+    {% if not cards %}
+      <p style="color:var(--muted);font-size:0.9rem;margin:0;">No keepsakes yet—create your first one below!</p>
+    {% endif %}
+    {% for c in cards %}
+      <div class="dash-card">
+        <div>
+          <strong style="font-size:1.05rem;">{{ c.title }}</strong>
+          <div style="font-size:0.82rem;color:var(--muted);margin-top:0.2rem;">
+            For <strong>{{ c.recipient }}</strong> · 👁 {{ c.views }} opens
+            {% if c.last_opened %}(last: {{ c.last_opened }}){% endif %}
+          </div>
+          {% if replies_by_slug.get(c.slug) %}
+            <div style="margin-top:0.5rem;font-size:0.82rem;background:#fff;border:1px solid var(--border);padding:0.5rem 0.75rem;border-radius:12px;">
+              <strong>Replies:</strong>
+              {% for r in replies_by_slug[c.slug] %}
+                <div>{{ r.emoji }} <strong>{{ r.author }}:</strong> {{ r.message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+          <a class="btn sm" href="/card/{{ c.slug }}" target="_blank">Open Gift</a>
+          <button type="button" class="btn sm sec" onclick="copyLink('{{ c.slug }}', this)">Copy Link</button>
+          <a class="btn sm sec" href="/edit/{{ c.slug }}">Edit</a>
+          <button type="button" class="btn sm sec" onclick="showQR('{{ c.slug }}')">QR Code</button>
+          <form action="/delete/{{ c.slug }}" method="POST" onsubmit="return confirm('Delete this keepsake?')">
+            <button type="submit" class="btn sm sec" style="color:#be123c;">Delete</button>
+          </form>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- BUILDER / EDITOR -->
+  <form class="card" action="{% if edit_card %}/update/{{ edit_card.slug }}{% else %}/create{% endif %}" method="POST" enctype="multipart/form-data">
+    <h2>
+      <span>{% if edit_card %}✏️ Editing: {{ edit_card.title }}{% else %}Create a New Keepsake{% endif %}</span>
+      {% if edit_card %}<a href="/" class="btn sm sec">Cancel Edit</a>{% endif %}
+    </h2>
+
+    <div class="grid">
+      <div><label>Gift Title</label><input name="title" required value="{{ edit_card.title if edit_card else '' }}" placeholder="e.g., Happy Birthday Priya!" /></div>
+      <div><label>Custom Link Slug</label><input name="slug" {% if edit_card %}readonly style="opacity:0.7;"{% endif %} value="{{ edit_card.slug if edit_card else '' }}" placeholder="e.g., happy-bday-priya" /></div>
+      <div><label>From (Your Name)</label><input name="sender" required value="{{ edit_card.sender if edit_card else '' }}" placeholder="Disha" /></div>
+      <div><label>To (Their Name)</label><input name="recipient" required value="{{ edit_card.recipient if edit_card else '' }}" placeholder="Priya" /></div>
+    </div>
+
+    <div style="margin-bottom:0.9rem;">
+      <label>Opening Letter / Note</label>
+      <textarea name="intro_note" placeholder="Write something heartfelt that appears right after they tap to open...">{{ edit_card.intro_note if edit_card else '' }}</textarea>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Theme</label>
+        <select name="theme">
+          {% set th = edit_card.theme if edit_card else 'blush' %}
+          <option value="blush" {% if th=='blush' %}selected{% endif %}>Blush Pink (Pastel)</option>
+          <option value="cream" {% if th=='cream' %}selected{% endif %}>Cozy Cream (Editorial)</option>
+          <option value="midnight" {% if th=='midnight' %}selected{% endif %}>Midnight Glow (Dark)</option>
+          <option value="sky" {% if th=='sky' %}selected{% endif %}>Baby Blue & Cloud</option>
+        </select>
+        <div class="swatches">
+          <span class="swatch" style="background:#e85d88;" title="Blush Pink"></span>
+          <span class="swatch" style="background:#c26a26;" title="Cozy Cream"></span>
+          <span class="swatch" style="background:#1e2030;" title="Midnight Glow"></span>
+          <span class="swatch" style="background:#3b82f6;" title="Baby Blue"></span>
+          <span>Live palettes</span>
+        </div>
+      </div>
+      <div>
+        <label>Ambient Effect</label>
+        <select name="effect">
+          {% set ef = edit_card.effect if edit_card else 'hearts' %}
+          <option value="hearts" {% if ef=='hearts' %}selected{% endif %}>Floating Hearts</option>
+          <option value="sparkles" {% if ef=='sparkles' %}selected{% endif %}>Soft Sparkles</option>
+          <option value="confetti" {% if ef=='confetti' %}selected{% endif %}>Confetti Burst</option>
+          <option value="none" {% if ef=='none' %}selected{% endif %}>Clean (None)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>🎵 Upload Full Song (MP3/WAV) {% if edit_card and edit_card.audio_file %}<span style="color:#059669;">(Saved)</span>{% endif %}</label>
+        <input type="file" name="audio_file" accept="audio/*" />
+      </div>
+      <div>
+        <label>🎧 Or Paste Spotify Link</label>
+        <input name="spotify_url" value="{{ edit_card.spotify_url if edit_card else '' }}" placeholder="https://open.spotify.com/track/..." />
+      </div>
+    </div>
+
+    <div style="margin-bottom:0.9rem;">
+      <label>🎶 Rotating Lyric / Caption Ticker (one per line)</label>
+      <textarea name="lyrics_text" placeholder="This song always reminds me of you&#10;Late night drives & iced coffee">{% if edit_card and edit_card.lyrics %}{{ edit_card.lyrics | join('\n') }}{% endif %}</textarea>
+    </div>
+
+    <div class="row-item">
+      <label>🎙 Record a Voice Note (Optional) {% if edit_card and edit_card.voice_file %}<span style="color:#059669;">(Saved)</span>{% endif %}</label>
+      <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.35rem;">
+        <button type="button" class="btn sm sec" onclick="startRec()">Start Recording</button>
+        <button type="button" class="btn sm sec" onclick="stopRec()">Stop</button>
+        <span class="rec-status" id="recStatus">Not recording</span>
+      </div>
+      <input type="file" name="voice_file" id="voiceInput" accept="audio/*" style="margin-top:0.5rem;" />
+    </div>
+
+    <div class="grid">
+      <div><label>Countdown / Time-Since Label</label><input name="event_label" value="{{ edit_card.event_label if edit_card else '' }}" placeholder="e.g., Days since our first trip" /></div>
+      <div><label>Date</label><input type="date" name="event_date" value="{{ edit_card.event_date if edit_card else '' }}" /></div>
+    </div>
+
+    <div class="grid">
+      <div><label>⏰ Scheduled Time-Lock Unlock</label><input type="datetime-local" name="unlock_at" value="{{ edit_card.unlock_at if edit_card else '' }}" /></div>
+      <div><label>🏆 Certificate Badge Title</label><input name="cert_title" value="{{ edit_card.cert_title if edit_card else 'Certified Fav Human' }}" /></div>
+    </div>
+
+    <div class="grid">
+      <div><label>🔒 Secret Question Lock</label><input name="lock_question" value="{{ edit_card.lock_question if edit_card else '' }}" placeholder="e.g., Where did we first meet?" /></div>
+      <div><label>Secret Answer</label><input name="lock_answer" value="{{ edit_card.lock_answer if edit_card else '' }}" placeholder="e.g., canteen" /></div>
+    </div>
+
+    <div style="margin-bottom:0.9rem;">
+      <label>✨ Scratch-Off Secret Message</label>
+      <input name="scratch_message" value="{{ edit_card.scratch_message if edit_card else '' }}" placeholder="e.g., Coffee & dessert on me this weekend!" />
+    </div>
+
+    <div style="margin-bottom:0.9rem;">
+      <label>🫙 "Reasons Why..." Jar (one reason per line)</label>
+      <textarea name="reasons_text" placeholder="You send the best 2 AM memes&#10;You always listen without judging">{% if edit_card and edit_card.reasons %}{{ edit_card.reasons | join('\n') }}{% endif %}</textarea>
+    </div>
+
+    <div style="margin-bottom:1rem;">
+      <label>📍 Interactive Timeline ("Our Story So Far")</label>
+      <div id="tlList">
+        {% if edit_card and edit_card.timeline %}
+          {% for t in edit_card.timeline %}
+          <div class="row-item grid3">
+            <input name="tl_date" value="{{ t.date }}" placeholder="Jan 2024" />
+            <input name="tl_title" value="{{ t.title }}" placeholder="First Text" />
+            <input name="tl_desc" value="{{ t.desc }}" placeholder="Short memory..." />
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="row-item grid3">
+            <input name="tl_date" placeholder="e.g., Jan 2024" />
+            <input name="tl_title" placeholder="Milestone title" />
+            <input name="tl_desc" placeholder="Short memory note..." />
+          </div>
+        {% endif %}
+      </div>
+      <button type="button" class="btn sm sec" onclick="addTimeline()">+ Add Timeline Milestone</button>
+    </div>
+
+    <div style="margin-bottom:1rem;">
+      <label>📸 Polaroid Photos & Captions</label>
+      <div id="polaroidList">
+        {% if edit_card and edit_card.polaroids %}
+          {% for p in edit_card.polaroids %}
+          <div class="row-item grid" style="margin-bottom:0.5rem;">
+            <div>
+              <input type="hidden" name="existing_photo" value="{{ p.photo }}" />
+              <input type="file" name="polaroid_photo" accept="image/*" onchange="previewPhoto(this)" />
+              <img class="thumb-preview" {% if p.photo %}src="/static/uploads/{{ p.photo }}" style="display:block;"{% endif %} alt="Preview" />
+            </div>
+            <input name="polaroid_caption" value="{{ p.caption }}" placeholder="Caption..." />
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="row-item grid" style="margin-bottom:0.5rem;">
+            <div>
+              <input type="hidden" name="existing_photo" value="" />
+              <input type="file" name="polaroid_photo" accept="image/*" onchange="previewPhoto(this)" />
+              <img class="thumb-preview" alt="Preview" />
+            </div>
+            <input name="polaroid_caption" placeholder="Caption..." />
+          </div>
+        {% endif %}
+      </div>
+      <button type="button" class="btn sm sec" onclick="addPolaroid()">+ Add Another Photo</button>
+    </div>
+
+    <div style="margin-bottom:1.1rem;">
+      <label>💌 "Open When..." Sealed Envelopes</label>
+      <div id="envList">
+        {% if edit_card and edit_card.envelopes %}
+          {% for e in edit_card.envelopes %}
+          <div class="row-item">
+            <input name="env_title" value="{{ e.title }}" placeholder="Open when you miss me" style="margin-bottom:0.45rem;" />
+            <textarea name="env_body" placeholder="Write the hidden letter..." style="min-height:60px;">{{ e.body }}</textarea>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="row-item">
+            <input name="env_title" placeholder="Open when you miss me" style="margin-bottom:0.45rem;" />
+            <textarea name="env_body" placeholder="Write the hidden letter..." style="min-height:60px;"></textarea>
+          </div>
+        {% endif %}
+      </div>
+      <button type="button" class="btn sm sec" onclick="addEnv()">+ Add Another Envelope</button>
+    </div>
+
+    <button class="btn" type="submit" style="width:100%;">
+      {% if edit_card %}💾 Save Changes to Keepsake{% else %}✨ Create Shareable Keepsake{% endif %}
+    </button>
+  </form>
+</div>
+
+<div class="qr-modal" id="qrModal" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="qr-box">
+    <h3 style="margin:0 0 0.75rem;">Scan to Open Gift 💌</h3>
+    <div id="qrTarget" style="display:grid;place-items:center;margin-bottom:0.85rem;"></div>
+    <div id="qrUrl" style="font-size:0.78rem;color:var(--muted);margin-bottom:0.9rem;word-break:break-all;"></div>
+    <button class="btn sm" onclick="document.getElementById('qrModal').classList.remove('show')">Close</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+  function previewPhoto(input) {
+    const img = input.parentElement.querySelector('.thumb-preview');
+    if (input.files && input.files[0]) {
+      img.src = URL.createObjectURL(input.files[0]);
+      img.style.display = 'block';
+    }
+  }
+  function copyLink(slug, btn) {
+    const url = `${window.location.origin}/card/${slug}`;
+    navigator.clipboard.writeText(url).then(() => {
+      const old = btn.textContent;
+      btn.textContent = 'Copied! ✓';
+      setTimeout(() => btn.textContent = old, 1600);
+    });
+  }
+  function addPolaroid() {
+    const d = document.createElement('div'); d.className = 'row-item grid';
+    d.innerHTML = `<div><input type="hidden" name="existing_photo" value="" /><input type="file" name="polaroid_photo" accept="image/*" onchange="previewPhoto(this)" /><img class="thumb-preview" alt="Preview" /></div><input name="polaroid_caption" placeholder="Caption..." />`;
+    document.getElementById('polaroidList').appendChild(d);
+  }
+  function addEnv() {
+    const d = document.createElement('div'); d.className = 'row-item';
+    d.innerHTML = `<input name="env_title" placeholder="Open when..." style="margin-bottom:0.45rem;" /><textarea name="env_body" placeholder="Hidden message..." style="min-height:60px;"></textarea>`;
+    document.getElementById('envList').appendChild(d);
+  }
+  function addTimeline() {
+    const d = document.createElement('div'); d.className = 'row-item grid3';
+    d.innerHTML = `<input name="tl_date" placeholder="Date..." /><input name="tl_title" placeholder="Milestone..." /><input name="tl_desc" placeholder="Short memory..." />`;
+    document.getElementById('tlList').appendChild(d);
+  }
+  function showQR(slug) {
+    const url = `${window.location.origin}/card/${slug}`;
+    document.getElementById('qrUrl').textContent = url;
+    const t = document.getElementById('qrTarget'); t.innerHTML = '';
+    new QRCode(t, { text: url, width: 180, height: 180 });
+    document.getElementById('qrModal').classList.add('show');
+  }
+  let mediaRecorder, chunks = [];
+  async function startRec() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream); chunks = [];
+      mediaRecorder.ondataavailable = e => chunks.push(e.data);
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'audio/webm' });
+        const file = new File([blob], 'voice-note.webm', { type: 'audio/webm' });
+        const dt = new DataTransfer(); dt.items.add(file);
+        document.getElementById('voiceInput').files = dt.files;
+        document.getElementById('recStatus').textContent = '✅ Voice note attached!';
+      };
+      mediaRecorder.start(); document.getElementById('recStatus').textContent = '🔴 Recording...';
+    } catch (e) { alert('Microphone permission denied or unavailable.'); }
+  }
+  function stopRec() { if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop(); }
+</script>
+</body>
+</html>
